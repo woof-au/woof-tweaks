@@ -107,6 +107,16 @@ class TweaksDeviceTest {
     }
 
     @Test fun appOpensWithoutCrashing() {
-        ActivityScenario.launch(MainActivity::class.java).use { Thread.sleep(3000) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(3000)
+            // Screenshot of the first screen for the CI artifact (Gradle collects additionalTestOutputDir).
+            val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { java.io.File(it) }
+            if (dir != null) runCatching {
+                dir.mkdirs()
+                java.io.FileOutputStream(java.io.File(dir, "first-screen.png")).use { out ->
+                    inst.uiAutomation.takeScreenshot()?.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                }
+            }
+        }
     }
 }
