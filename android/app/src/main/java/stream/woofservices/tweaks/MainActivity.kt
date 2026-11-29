@@ -139,8 +139,11 @@ private fun App(resumed: Int, justUpdated: Boolean) {
     val scope = rememberCoroutineScope()
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
         if (justUpdated) snack.showSnackbar("Woof Tweaks was updated to ${BuildConfig.VERSION_NAME}")
+    }
+    // Ask for notifications (update notices) only once someone is signed in, never over the sign-in screen.
+    LaunchedEffect(authenticated) {
+        if (authenticated && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     val say: (String) -> Unit = { msg -> scope.launch { snack.showSnackbar(msg) } }
     val key = resumed + refresh

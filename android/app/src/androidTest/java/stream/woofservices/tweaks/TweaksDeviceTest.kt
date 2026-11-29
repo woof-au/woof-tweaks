@@ -34,6 +34,7 @@ class TweaksDeviceTest {
         sh("appops set ${ctx.packageName} WRITE_SETTINGS allow")
         sh("pm grant ${ctx.packageName} android.permission.WRITE_SECURE_SETTINGS")
         sh("cmd notification allow_dnd ${ctx.packageName}")
+        sh("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
     }
 
     @Test fun everyTweakAppliesAndRevertsExactly() {
