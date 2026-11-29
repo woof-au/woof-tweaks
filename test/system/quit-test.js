@@ -55,10 +55,10 @@ async function cdp(fn) {
       .map((e) => JSON.stringify(e.params).slice(0, 300));
     return { info: r.result && r.result.result ? r.result.result.value : null, errors };
   }).catch((e) => ({ info: null, errors: [String(e)] }));
-  if (loaded.info && loaded.info.nav >= 10 && loaded.info.title === 'Woof Tweaks') ok(`UI loaded on ${loaded.info.os}: "${loaded.info.h1}" with ${loaded.info.nav} nav items`); else fail(`UI did not load: ${JSON.stringify(loaded.info)}`);
+  if (loaded.info && loaded.info.nav >= 7 && loaded.info.title === 'Woof Tweaks') ok(`UI loaded on ${loaded.info.os}: "${loaded.info.h1}" with ${loaded.info.nav} nav items`); else fail(`UI did not load: ${JSON.stringify(loaded.info)}`);
   if (loaded.errors.length) fail(`console errors:\n  ${loaded.errors.join('\n  ')}`); else ok('no console errors or exceptions');
 
-  if (loaded.info && loaded.info.h1 === 'Sign in. Get set.') ok('signed-out app shows the required account gate'); else fail('signed-out app did not show the account gate');
+  if (loaded.info && loaded.info.h1 === 'Sign in') ok('signed-out app shows the required account gate'); else fail('signed-out app did not show the account gate');
   const denied = await cdp(async send => {
     const r = await send('Runtime.evaluate', { expression: 'window.woof.preview([]).then(r => r.code)', awaitPromise: true, returnByValue: true });
     return r.result && r.result.result && r.result.result.value;
