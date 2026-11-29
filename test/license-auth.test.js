@@ -18,20 +18,32 @@ Module._load=function(name,parent,...rest){
 const license=require('../src/license');Module._load=originalLoad;
 function proof(plan='plus'){const b=Buffer.from(JSON.stringify({typ:'woof-session-v1',app:'tweaks',device:'device',sub:7,plan,iat:wall/1000,exp:wall/1000+900})).toString('base64url');return b+'.'+sign(null,Buffer.from(b),pair.privateKey).toString('base64url');}
 function store(){const map=new Map();return{get:(k,d)=>map.has(k)?map.get(k):d,set:(k,v)=>map.set(k,v),delete:k=>map.delete(k)};}
-test('account refresh verifies a signed plan and cannot unlock from an editable local timestamp',async()=>{
+// Trusted device (Nov 2026, everything free): once the account is verified on this device, the app opens signed in
+// and keeps working through outages; only a clear "no" from the server, a required update or 30 days without any
+// successful check signs it out.
+test('a verified device stays signed in through outages; an unverified saved token does not',async()=>{
  const s=store();license.init({store:s,deviceId:()=> 'device',osId:()=> 'win32',version:'1.1.7',isPackaged:false});
  try{
   await license.refresh();await license.refresh(); // A signed-out refresh must never leave the promise stuck.
   s.set('session',{raw:'test-token',name:'Tester'});s.set('plan','lifetime');s.set('planCheckedAt',Date.now());
-  assert.equal(license.session().signedIn,false);assert.equal(license.cachedPlan(),'free');
+  assert.equal(license.session().signedIn,false);assert.equal(license.cachedPlan(),'free'); // never verified here
   pending.push({body:{signedIn:true,plan:'lifetime',authLease:proof('plus'),name:'Tester'}});
   assert.equal((await license.refresh()).signedIn,true);assert.equal(license.cachedPlan(),'plus');
   pending.push({status:503,body:{signedIn:false}});
   assert.equal((await license.refresh()).signedIn,true);assert.ok(s.get('session'));
   pending.push({error:'offline'});assert.equal((await license.refresh()).signedIn,true);
-  wall-=3600000;mono+=900000;
-  assert.equal(license.session().signedIn,false);assert.equal(license.cachedPlan(),'free');
+  wall-=3600000;mono+=900000; // the signed lease has run out…
+  assert.equal(license.session().signedIn,true);assert.equal(license.cachedPlan(),'lifetime'); // …a trusted device keeps working
+  assert.equal(license.session().offline,false,'no scary banner for a trusted device');
  }finally{license.stop();wall=1800000000000;mono=0;}
+});
+test('a device that has not verified for 30 days must reconnect',async()=>{
+ const s=store();license.init({store:s,deviceId:()=> 'device',osId:()=> 'win32',version:'1.3.0',isPackaged:false});
+ try{
+  s.set('session',{raw:'old-token',name:'Tester'});s.set('verifiedAt',Date.now()-31*24*3600_000);
+  assert.equal(license.authenticated(),false);
+  s.set('verifiedAt',Date.now()-29*24*3600_000);assert.equal(license.authenticated(),true);
+ }finally{license.stop();}
 });
 test('browser approval obtains a fresh lease, and revocation immediately removes access',async()=>{
  const s=store();let opened,approved;
@@ -95,20 +107,21 @@ test('approved browser login reports update recovery without repeated license re
  }finally{license.stop();}
 });
 
-test('service outage is visible without losing the saved account or extending offline access',async()=>{
+test('a service outage never signs out a verified device; an unverified one is told what is wrong',async()=>{
  const s=store(),events=[];
  license.init({store:s,deviceId:()=> 'device',osId:()=> 'win32',version:'1.2.3',isPackaged:false,emit:(_ch,d)=>events.push(d)});
  try{
   s.set('session',{raw:'outage-token',name:'Tester'});
-  pending.push({body:{signedIn:true,plan:'plus',authLease:proof('plus')}});
-  await license.refresh();
   pending.push({status:503,body:{ok:false,error:'Services offline.'}});
-  await license.refresh();
-  assert.equal(license.session().offline,true);assert.match(license.session().error,/Services offline/);
-  assert.equal(license.session().hasAccount,true);assert.equal(license.authenticated(),true);
-  assert.equal(events.at(-1).offline,true);
-  mono+=900001;assert.equal(license.authenticated(),false);assert.equal(license.session().hasAccount,true);
+  await license.refresh(); // never verified on this device: show the reason, stay signed out
+  assert.equal(license.session().offline,true);assert.match(license.session().error,/woof-services\.stream/);
+  assert.equal(license.authenticated(),false);assert.equal(license.session().hasAccount,true);
   pending.push({body:{signedIn:true,plan:'plus',authLease:proof('plus')}});
   await license.refresh();assert.equal(license.session().offline,false);assert.equal(license.session().error,null);
+  pending.push({status:503,body:{ok:false,error:'Services offline.'}});
+  await license.refresh();
+  mono+=900001; // lease expired during the outage
+  assert.equal(license.authenticated(),true);assert.equal(license.session().offline,false);
+  assert.equal(events.at(-1).signedIn,true);
  }finally{license.stop();}
 });

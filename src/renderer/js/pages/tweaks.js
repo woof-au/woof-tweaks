@@ -39,7 +39,7 @@ export function render() {
   else if (q || F.sort !== 'category') body = `<div class="tweak-list">${list.map((t) => tweakCard(t, { selectable: true, selected: sel.has(t.id), open: opened.has(t.id) })).join('')}</div>`;
   else body = cats.filter((c) => list.some((t) => t.category === c.id)).map((c) => {
     const items = list.filter((t) => t.category === c.id);
-    return `${catHead(c, `${items.length}`, `<span class="spacer"></span><button class="btn ghost sm" data-selcat="${c.id}">Select unlocked</button>`)}<div class="tweak-list">${items.map((t) => tweakCard(t, { selectable: true, selected: sel.has(t.id), open: opened.has(t.id) })).join('')}</div>`;
+    return `${catHead(c, `${items.length}`, `<span class="spacer"></span><button class="btn ghost sm" data-selcat="${c.id}">Select all</button>`)}<div class="tweak-list">${items.map((t) => tweakCard(t, { selectable: true, selected: sel.has(t.id), open: opened.has(t.id) })).join('')}</div>`;
   }).join('');
   const selList = [...sel].map((id) => S.tweakMap.get(id)).filter(Boolean);
   return `<div class="page">
@@ -50,9 +50,8 @@ export function render() {
     </div>
     <div class="row wrap" style="gap:8px;margin:-4px 0 6px">
       <select class="select" id="f-state" aria-label="Show"><option value="all">Show: everything</option><option value="recommended">Recommended for my PC</option><option value="applied">Applied by Woof Tweaks</option><option value="default">Not applied</option><option value="unlocked">Unlocked on my plan</option><option value="attention">Needs attention</option></select>
-      <select class="select" id="f-tier" aria-label="Plan"><option value="all">Any plan</option>${['good', 'plus', 'pro', 'ultra', 'lifetime'].map((p) => `<option value="${p}">${PLAN_NAME[p]}</option>`).join('')}</select>
       <select class="select" id="f-risk" aria-label="Risk"><option value="all">Any risk</option><option value="safe">Safe</option><option value="moderate">Moderate</option><option value="advanced">Advanced</option></select>
-      <select class="select" id="f-sort" aria-label="Sort"><option value="category">Sort: category</option><option value="name">Sort: A–Z</option><option value="tier">Sort: plan</option><option value="risk">Sort: risk</option></select>
+      <select class="select" id="f-sort" aria-label="Sort"><option value="category">Sort: category</option><option value="name">Sort: A–Z</option><option value="risk">Sort: risk</option></select>
       <label class="row small muted" style="gap:6px;margin-left:4px"><input type="checkbox" id="f-na" ${F.hideNa ? 'checked' : ''}> Hide ones that don't apply to this PC</label>
     </div>
     ${body}

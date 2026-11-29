@@ -9,6 +9,7 @@ const OS_LABEL = { win32: 'Windows', darwin: 'macOS', linux: 'Linux', chromeos: 
 export const toggle = (attrs, checked, disabled, label) => `<label class="switch"${label ? ` aria-label="${esc(label)}"` : ''}><input type="checkbox" ${attrs} ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"></span><span class="thumb"></span></label>`;
 
 export function tierBadge(tier, locked) {
+  return ''; // everything is free: no plan badges
   if (locked) return `<span class="badge lock" data-tip="Needs the ${PLAN_NAME[tier]} plan">${icon('lock')}${PLAN_NAME[tier]}</span>`;
   return `<span class="badge tier ${tier}">${PLAN_NAME[tier]}</span>`;
 }

@@ -20,10 +20,11 @@ import { updateRecovery } from './update-recovery.js';
 
 const api = window.woof;
 const PAGES = { dashboard, games, tweaks, presets, benchmark, cleanup, guides, status, backups, settings, upgrade };
+// A short menu: the things people actually use. (Presets, Guides and History are still reachable from pages.)
 const NAV = [
-  ['nav.main', [['dashboard', 'dashboard'], ['games', 'gamepad'], ['tweaks', 'sliders'], ['presets', 'layers']]],
-  ['nav.tools', [['benchmark', 'bench'], ['cleanup', 'broom'], ['guides', 'book']]],
-  ['nav.you', [['status', 'history'], ['backups', 'backup'], ['settings', 'settings']]],
+  ['nav.main', [['dashboard', 'dashboard'], ['games', 'gamepad'], ['tweaks', 'sliders']]],
+  ['nav.tools', [['benchmark', 'bench'], ['cleanup', 'broom']]],
+  ['nav.you', [['backups', 'backup'], ['settings', 'settings']]],
 ];
 
 export const S = {
@@ -31,7 +32,8 @@ export const S = {
   tweaks: [], tweakMap: new Map(), scan: null, games: [], actions: [], guides: [], presets: [],
   busy: false, page: 'dashboard', params: {}, query: '', monitor: [], lastMonitor: null, loading: true,
 };
-export const plan = () => (S.session && S.session.plan) || 'free';
+// Everything is free: a signed-in account has every feature.
+export const plan = () => (S.session && S.session.signedIn ? 'lifetime' : 'free');
 export const feature = (f) => (S.app && S.app.features[f]) || { allowed: false, tier: 'ultra' };
 
 // ---------- data ----------
@@ -54,12 +56,14 @@ async function loadAll() {
   S.app = st; S.session = st.session; S.settings = st.settings || {};
   applyTheme();
   renderShell();
-  render(); // Show the account gate before slow platform inventory finishes.
-  const [g, a, gu, h] = await Promise.all([api.games(), api.actions(), api.guides(), api.hardware()]);
-  S.games = Array.isArray(g) ? g : []; S.actions = Array.isArray(a) ? a : []; S.guides = Array.isArray(gu) ? gu : []; S.hw = h && !h.error ? h : null;
-  await loadTweaks();
+  render(); // the page is on screen now; everything below only fills it in
+  const tweaksReady = loadTweaks().then(() => { renderShell(); render(); });
+  const [g, a, gu] = await Promise.all([api.games(), api.actions(), api.guides()]);
+  S.games = Array.isArray(g) ? g : []; S.actions = Array.isArray(a) ? a : []; S.guides = Array.isArray(gu) ? gu : [];
+  await tweaksReady;
   S.loading = false;
   render();
+  api.hardware().then((h) => { S.hw = h && !h.error ? h : null; render(); }); // the slow part (system inventory) never blocks the window
   refreshScan().then(() => render());
 }
 export async function reloadEverything() {
@@ -76,8 +80,8 @@ export async function reloadEverything() {
 // ---------- theme ----------
 export function applyTheme() {
   const root = document.documentElement;
-  root.dataset.theme = S.settings.theme || 'dark';
-  const accent = S.settings.accent || '#8b7bff';
+  root.dataset.theme = 'light'; // one look everywhere: the Woof white + electric blue (matches the website)
+  const accent = '#1238ff';
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-rgb', hexToRgb(accent));
   root.dataset.motion = S.settings.reduceMotion ? 'reduce' : '';
@@ -97,20 +101,18 @@ function renderShell() {
   const s = S.session;
   document.getElementById('app').innerHTML = `
     <header class="titlebar">
-      <div class="brand"><span class="brand-mark">${PAW}</span><b>Woof <span>Tweaks</span></b></div>
+      <div class="brand"><span class="brand-mark">${PAW}</span><b>Woof <em>Tweaks</em></b></div>
       <div class="search">${icon('search', 'sm')}<input id="search" type="search" placeholder="${esc(t('search.placeholder'))}" value="${esc(S.query)}" aria-label="Search tweaks" autocomplete="off"><kbd>${S.info.platform === 'darwin' ? '⌘' : 'Ctrl'} K</kbd></div>
       <div class="tb-right">
-        <button class="plan-pill" data-go="upgrade" data-tip="Your plan" data-tip-pos="bottom">${icon('crown', 'sm')}${PLAN_NAME[plan()]}</button>
         ${s.signedIn
           ? `<button class="avatar-btn" data-go="settings" data-tip="Account & settings" data-tip-pos="bottom"><span class="avatar">${esc(initials(s.name))}</span><span class="small">${esc(s.name || 'Account')}</span></button>`
           : `<button class="btn sm primary" data-action="login">${icon('user', 'sm')}Log in</button>`}
       </div>
     </header>
     <nav class="sidebar" aria-label="Main">${NAV.map(([label, items]) => `<div class="nav-label">${t(label)}</div>${items.map(([id, ic]) => `<button class="nav ${S.page === id ? 'active' : ''}" data-go="${id}" aria-current="${S.page === id ? 'page' : 'false'}" data-tip-pos="bottom">${icon(ic)}<span>${t(`nav.${id}`)}</span>${navCount(id)}</button>`).join('')}`).join('')}
-      ${plan() === 'ultra' || plan() === 'lifetime' ? '' : `<button class="nav upgrade" data-go="upgrade">${icon('crown')}<span>${t('nav.upgrade')}</span></button>`}
       <div class="community-nav"><button class="nav" data-action="community">${icon('external')}<span>Discord community</span></button><button class="nav" data-action="support">${icon('book')}<span>Get support</span></button></div>
     </nav>
-    <section class="main-workspace" style="display:flex;flex-direction:column;min-width:0;min-height:0"><aside id="woof-service-notice" role="status" hidden style="padding:12px 18px;background:#382619;color:#ffe3b2;border-bottom:1px solid #7a5633;font-size:14px"></aside><main class="main" id="main" tabindex="-1" style="flex:1;min-height:0"></main></section>
+    <section class="main-workspace" style="display:flex;flex-direction:column;min-width:0;min-height:0"><aside id="woof-service-notice" class="service-notice" role="status" hidden></aside><main class="main" id="main" tabindex="-1" style="flex:1;min-height:0"></main></section>
     <footer class="footer" id="footer"></footer>`;
   renderFooter();
 }
@@ -152,11 +154,16 @@ export function render() {
   const p = PAGES[S.page];
   const recovery = updateRecovery(S.session, S.app && S.app.update);
   if (recovery && S.page !== 'backups') { main.innerHTML = recovery; return; }
-  if (S.session.signedIn && plan() === 'free' && !['backups','settings','upgrade'].includes(S.page)) {
-    main.innerHTML = upgrade.render(); upgrade.mount(main); return;
-  }
-  if (!S.session.signedIn && !['backups','upgrade'].includes(S.page)) {
-    main.innerHTML = `<section class="card auth-gate" style="max-width:650px;margin:8vh auto;padding:36px"><div class="eyebrow">YOUR WOOF ACCOUNT</div><h1 style="margin:12px 0">Sign in. Get set.</h1><p class="muted">Woof Tweaks is free — every tweak included. Sign in with your free Woof account to use it. Your browser opens the Woof website; if you are already signed in there, just approve the matching code.</p><p class="muted small" style="margin:16px 0">After verification, you can keep using the app for up to 15 minutes without a connection. Reconnect to continue. Opening the app requires an online account check.</p><div class="row" style="flex-wrap:wrap"><button class="btn primary" data-action="login">Continue in browser</button><button class="btn ghost" data-action="reconnect">Check connection</button><button class="btn ghost" data-go="backups">Restore previous changes</button><button class="btn ghost" data-action="support">Get support</button></div></section>`;
+  if (S.page === 'upgrade') S.page = 'dashboard'; // everything is free: no upgrade page any more
+  if (!S.session.signedIn && S.page !== 'backups') {
+    main.innerHTML = `<section class="auth-gate">
+      <div class="auth-mark">${PAW}</div>
+      <p class="kicker">Free for everyone</p>
+      <h1 class="display">Sign <em>in</em></h1>
+      <p class="muted">Sign in once with your free Woof account. Your browser opens woof-services.stream — approve the code there and you're done. This device stays signed in.</p>
+      <div class="row" style="justify-content:center;flex-wrap:wrap;gap:10px;margin-top:22px"><button class="btn primary lg" data-action="login">Continue in browser</button><button class="btn ghost lg" data-go="backups">Restore my previous changes</button></div>
+      <p class="dim small" style="margin-top:18px">Problems signing in? <button class="linkish" data-action="support">Get help</button></p>
+    </section>`;
     return;
   }
   main.innerHTML = p.render(S);
@@ -330,7 +337,7 @@ export async function loginFlow() {
     onMount: async (ov, done) => {
       off = api.onAuth((s) => {
         if (s.status === 'update-required') { done('update'); }
-        else if (s.status === 'approved') { toast('success', `Logged in${s.name ? ` as ${s.name}` : ''}`, `Your plan: ${PLAN_NAME[s.plan] || 'Good'}`); done('ok'); }
+        else if (s.status === 'approved') { toast('success', `Logged in${s.name ? ` as ${s.name}` : ''}`, 'This device stays signed in.'); done('ok'); }
         else if (s.status === 'error') { ov.querySelector('.modal-body').innerHTML = `<p>${esc(s.reason || 'Could not verify sign-in. Try again.')}</p>`; }
         else if (s.status === 'denied') { ov.querySelector('.modal-body').innerHTML = `<div class="note warn">${icon('alert')}<div>The login was denied on the website.</div></div>`; }
         else if (s.status === 'expired') { ov.querySelector('.modal-body').innerHTML = `<div class="note warn">${icon('alert')}<div>The code expired. Close this and click Log in again.</div></div>`; }
@@ -408,7 +415,7 @@ function bindGlobal() {
     if (S.session.signedIn) welcomeOnce();
     if (s.status === 'signed-out' && s.reason) toast('warn', 'Signed out', s.reason);
   });
-  api.onUpdate((u) => { if (S.app) S.app.update = u; if (u.status === 'available' && u.manual) toast('info', `Woof Tweaks ${u.version} is out`, 'Move Woof Tweaks to your Applications folder so it can update itself, or download it now.', { action: { label: 'Download', run: () => api.downloadUpdate() }, ms: 20000 }); if (S.page === 'settings' || S.session.updateRequired || u.critical) render(); });
+  api.onUpdate((u) => { if (S.app) S.app.update = u; updateScreen(u); if (u.status === 'available' && u.manual) toast('info', `Woof Tweaks ${u.version} is out`, 'Move Woof Tweaks to your Applications folder so it can update itself, or download it now.', { action: { label: 'Download', run: () => api.downloadUpdate() }, ms: 20000 }); if (S.page === 'settings' || S.session.updateRequired || u.critical) render(); });
   api.onWatcher((w) => { if (w.type === 'start') toast('info', `${w.name || 'Game'} started`, 'Game Mode Watcher applied its profile.'); if (w.type === 'stop') toast('info', 'Game closed', 'Watcher reverted what it applied.'); });
   api.onFinishing(() => {
     const f = document.createElement('div');
@@ -431,9 +438,22 @@ function welcomeOnce() {
 }
 
 // ---------- boot ----------
+// ---------- forced update screen ----------
+// While a new version downloads and installs, the whole window shows one calm screen with a progress bar.
+function updateScreen(u) {
+  const active = u && u.critical && ['downloading', 'ready', 'installing'].includes(u.status);
+  let el = document.getElementById('update-screen');
+  if (!active) { if (el && u && u.status !== 'installing') el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'update-screen'; el.className = 'update-screen'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const pct = u.status === 'downloading' ? Math.max(2, Math.min(100, u.progress || 0)) : 100;
+  const label = u.status === 'downloading' ? `Downloading ${u.version ? `version ${esc(u.version)}` : 'the update'}…` : u.status === 'installing' ? 'Restarting into the new version…' : 'Installing…';
+  el.innerHTML = `<div class="update-card"><div class="auth-mark">${PAW}</div><p class="kicker">Woof Tweaks</p><h1 class="display">Updating <em>now</em></h1>
+    <p class="muted">${label}</p><div class="progress big"><i style="width:${pct}%"></i></div><p class="dim small">${u.status === 'downloading' ? `${pct}%` : 'This only takes a few seconds.'} Your tweaks and backups are kept.</p></div>`;
+}
+
 (async function boot() {
   bindGlobal();
-  document.getElementById('app').innerHTML = `<div class="finishing" style="background:var(--bg)"><div class="brand-mark" style="width:56px;height:56px;border-radius:16px;margin:0 auto">${PAW}</div><p class="muted">Loading Woof Tweaks…</p></div>`;
-  await loadAll();
+  await loadAll(); // draws the shell and the page straight away; hardware and the scan fill in as they arrive
+  if (S.app) updateScreen(S.app.update);
   welcomeOnce();
 })();

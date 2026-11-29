@@ -1,11 +1,16 @@
 'use strict';
+// Fast start: cache compiled JavaScript between launches (Node 22 in Electron 35), and only load the heavy parts
+// (tweak engine, hardware scan, watchers) after the window has been created, so the window appears immediately.
+try { require('node:module').enableCompileCache?.(); } catch { /* older runtime: just slower */ }
 const { app, BrowserWindow, ipcMain, shell, nativeTheme } = require('electron');
 const path = require('path');
 const Store = require('./store');
-const exec = require('./core/exec');
-const { registerIPC, shutdown, beforeQuit, isBusy, waitIdle } = require('./ipc');
-const { initUpdater, stopUpdater, runHeadless } = require('./updater');
 const background = require('./background-task');
+const lazy = (load) => { let m = null; return () => (m ||= load()); };
+const ipc = lazy(() => require('./ipc'));
+const upd = lazy(() => require('./updater'));
+const exec = lazy(() => require('./core/exec'));
+const isBusy = () => ipc().isBusy();
 
 const BACKGROUND = process.argv.includes(background.FLAG);
 
@@ -21,7 +26,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (process.platform === 'darwin' && app.dock) app.dock.hide();
     background.ensureBackgroundTask(app).catch(() => {});
-    runHeadless(store);
+    upd().runHeadless(store);
   });
 } else {
   const store = new Store('woof-tweaks-config');
@@ -45,7 +50,7 @@ if (!app.requestSingleInstanceLock()) {
       minWidth: 820,
       minHeight: 560,
       title: 'Woof Tweaks',
-      backgroundColor: '#07080d',
+      backgroundColor: '#f3f3f1', // same paper white as the app, so there is no flash while it paints
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
       autoHideMenuBar: true,
       show: false,
@@ -61,7 +66,10 @@ if (!app.requestSingleInstanceLock()) {
 
     const rendererDir = app.isPackaged ? path.join(process.resourcesPath, 'renderer') : path.join(__dirname, 'renderer');
     win.loadFile(path.join(rendererDir, 'index.html'));
-    win.once('ready-to-show', () => win.show());
+    win.once('ready-to-show', () => {
+      win.show();
+      if (!app.isPackaged) console.log(`[startup] window visible ${Math.round(process.uptime() * 1000)} ms after launch`);
+    });
 
     // Links open in the real browser; the app window never navigates away.
     win.webContents.setWindowOpenHandler(({ url }) => {
@@ -86,15 +94,17 @@ if (!app.requestSingleInstanceLock()) {
     finishing = true;
     try { if (isBusy() && win) win.webContents.send('app:finishing'); } catch { /* window may be gone */ }
     // Let a running change finish (never kill it half-way), then undo anything the Game Mode Watcher applied.
-    waitIdle(120_000).then(() => beforeQuit()).finally(() => { quitting = true; app.quit(); });
+    ipc().waitIdle(120_000).then(() => ipc().beforeQuit()).finally(() => { quitting = true; app.quit(); });
   }
 
   app.whenReady().then(() => {
-    nativeTheme.themeSource = store.get('theme') === 'light' ? 'light' : 'dark';
-    registerIPC(ipcMain, store, () => win);
+    nativeTheme.themeSource = 'light';
+    // Window first (its renderer process starts loading straight away), then the main-process API. Both happen in
+    // the same tick, so every IPC handler exists before the page can call it.
     createWindow();
-    initUpdater(() => win, store, { isBusy, gameActive: () => !!require('./core/watcher').status().active });
-    background.ensureBackgroundTask(app).catch(() => {}); // the hidden updater that keeps this device up to date
+    ipc().registerIPC(ipcMain, store, () => win);
+    upd().initUpdater(() => win, store, { isBusy, gameActive: () => !!require('./core/watcher').status().active });
+    setTimeout(() => background.ensureBackgroundTask(app).catch(() => {}), 4000); // the hidden updater; not on the startup path
   });
 
   // Closing the last window quits — on macOS too (no "stay alive in the Dock with no windows").
@@ -108,9 +118,9 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     // Stop timers, watchers and every helper process we started, and flush settings to disk.
-    try { shutdown(); } catch { /* best effort */ }
-    try { stopUpdater(); } catch { /* best effort */ }
-    exec.killAll();
+    try { ipc().shutdown(); } catch { /* best effort */ }
+    try { upd().stopUpdater(); } catch { /* best effort */ }
+    try { exec().killAll(); } catch { /* best effort */ }
     store.flush();
   });
 }

@@ -1,0 +1,124 @@
+/* ==========================================================================================
+   Woof white — the same look as woof-services.stream: paper white, pure white cards, near-black ink, one electric
+   blue. Big condensed headlines (Inter Tight) with one serif word (Instrument Serif). Fonts are bundled (offline).
+   Loaded after app.css, so it restyles every page.
+   ========================================================================================== */
+@font-face { font-family: 'Inter Tight'; src: url('../fonts/inter-tight-latin-wght-normal.woff2') format('woff2-variations'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Instrument Serif'; src: url('../fonts/instrument-serif-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+
+:root, html[data-theme="light"], html[data-theme="dark"], html[data-theme="amoled"] {
+  --accent: #1238ff; --accent-rgb: 18, 56, 255;
+  --bg: #f3f3f1; --bg-2: #ecece9; --surface: #ffffff; --surface-2: #f6f6f4; --surface-solid: #ffffff;
+  --border: #e3e3df; --border-2: #cfcfca;
+  --text: #0d0d0f; --muted: #4f5057; --dim: #86878d;
+  --green: #0f9d58; --amber: #c27c00; --red: #e5383b; --blue: #1238ff;
+  --shadow: 0 1px 0 rgba(13,13,15,.04), 0 18px 40px -26px rgba(13,13,15,.28);
+  --glow: 0 0 0 1px rgba(18,56,255,.25), 0 12px 30px -16px rgba(18,56,255,.45);
+  --r-sm: 6px; --r: 10px; --r-lg: 12px; --r-xl: 14px;
+  --display: 'Inter Tight', 'Segoe UI Variable Display', 'Segoe UI', -apple-system, 'SF Pro Display', sans-serif;
+  --serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  color-scheme: light;
+}
+body { background: var(--bg); background-image: none; color: var(--text); }
+::selection { background: var(--accent); color: #fff; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.03em; color: var(--text); }
+.display { font: 900 clamp(34px, 4.4vw, 56px)/.92 var(--display); letter-spacing: -.055em; text-transform: uppercase; margin: 2px 0 0; }
+.display em, h1 em, .brand em { font-family: var(--serif); font-style: normal; font-weight: 400; text-transform: none; letter-spacing: -.02em; color: var(--accent); }
+.kicker { font: 400 18px/1.2 var(--serif); color: var(--muted); margin: 0; }
+.linkish { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+
+/* ---------- shell ---------- */
+.titlebar { background: rgba(243,243,241,.86) !important; border-bottom: 1px solid var(--border) !important; }
+.brand b { font-family: var(--display); font-weight: 800; letter-spacing: -.04em; font-size: 17px; }
+.brand-mark { background: #0d0d0f !important; color: #fff !important; border-radius: 8px !important; box-shadow: none !important; }
+.brand-mark svg { color: #fff; fill: #fff; }
+.search { background: #fff !important; border: 1px solid var(--border) !important; border-radius: 8px !important; }
+.search kbd { background: var(--surface-2) !important; border-color: var(--border) !important; color: var(--dim) !important; }
+.sidebar { background: #fff !important; border-right: 1px solid var(--border) !important; }
+.nav-label { color: var(--dim) !important; font: 800 10.5px var(--display) !important; letter-spacing: .14em !important; text-transform: uppercase; }
+.nav { border-radius: 7px !important; color: var(--muted) !important; font-weight: 600; }
+.nav:hover { background: var(--surface-2) !important; color: var(--text) !important; }
+.nav.active { background: #0d0d0f !important; color: #fff !important; box-shadow: none !important; }
+.nav.active .icon { color: #fff !important; }
+.nav .count { background: var(--surface-2) !important; color: var(--muted) !important; }
+.nav.active .count { background: rgba(255,255,255,.16) !important; color: #fff !important; }
+.footer { background: #fff !important; border-top: 1px solid var(--border) !important; color: var(--dim) !important; }
+.main { background: var(--bg); }
+.service-notice { padding: 12px 18px; background: #fff7e6; color: #7a4b00; border-bottom: 1px solid #f3d59a; font-size: 14px; }
+
+/* ---------- buttons, inputs, badges ---------- */
+.btn { border-radius: 6px !important; font: 700 12px/1 var(--display) !important; letter-spacing: .06em; text-transform: uppercase; background: #fff !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; box-shadow: none !important; min-height: 38px; }
+.btn:hover:not(:disabled) { border-color: #0d0d0f !important; }
+.btn.primary { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
+.btn.primary:hover:not(:disabled) { background: #0d0d0f !important; border-color: #0d0d0f !important; }
+.btn.ghost { background: transparent !important; border-color: var(--border-2) !important; }
+.btn.lg { min-height: 48px; padding: 0 22px; font-size: 13px !important; }
+.btn.sm { min-height: 32px; font-size: 11px !important; }
+.btn:disabled { opacity: .5; }
+input[type="text"], input[type="search"], input[type="number"], select, textarea, .input { background: #fff !important; border: 1px solid var(--border-2) !important; color: var(--text) !important; border-radius: 6px !important; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(18,56,255,.18) !important; outline: none; }
+.badge { border-radius: 5px !important; font-weight: 700; }
+.badge.safe, .badge.ok, .badge.installed { background: rgba(15,157,88,.1) !important; color: #0b7a44 !important; }
+.badge.moderate { background: rgba(194,124,0,.1) !important; color: #8a5800 !important; }
+.badge.advanced { background: rgba(229,56,59,.1) !important; color: #b3191c !important; }
+.badge.neutral, .badge.info { background: var(--surface-2) !important; color: var(--muted) !important; }
+.tab { border-radius: 6px !important; }
+.tab.on { background: #0d0d0f !important; color: #fff !important; }
+/* switches */
+input[type="checkbox"].switch, .switch input { accent-color: var(--accent); }
+.toggle-track, .switch .track { background: var(--border-2) !important; }
+
+/* ---------- cards & content ---------- */
+.card { background: #fff !important; border: 1px solid var(--border) !important; border-radius: var(--r) !important; box-shadow: var(--shadow) !important; backdrop-filter: none !important; }
+.card:hover { border-color: var(--border-2); }
+.score-card { background: #fff !important; }
+.score-card::before, .score-card::after { display: none !important; }
+.page-head h1 { font: 900 clamp(32px, 4vw, 52px)/.92 var(--display); letter-spacing: -.05em; text-transform: uppercase; }
+.page-head p { color: var(--muted); }
+.note { border-radius: 8px !important; }
+.note.ok { background: #effaf3 !important; border-color: #bfe9cf !important; color: #0b5e35 !important; }
+.note.warn { background: #fff7e6 !important; border-color: #f3d59a !important; color: #7a4b00 !important; }
+.note.danger { background: #fff1f1 !important; border-color: #f5c2c3 !important; color: #9b1c1f !important; }
+.note.info { background: #eef2ff !important; border-color: #c9d3ff !important; color: #1a2a8a !important; }
+.progress { background: var(--surface-2) !important; border-radius: 999px !important; }
+.progress i { background: var(--accent) !important; }
+.skel { background: linear-gradient(90deg, #eeeeea, #f7f7f5, #eeeeea) !important; background-size: 200% 100% !important; }
+.icon-wrap { background: var(--surface-2) !important; color: var(--accent) !important; }
+.tweak, .rec-item, .si, .m { background: #fff; border-color: var(--border) !important; }
+.game { border-radius: 10px !important; border: 1px solid var(--border) !important; background: #fff !important; }
+.diff th { color: var(--dim); }
+.diff .to { color: #0b7a44; } .diff .from { color: #b3191c; }
+
+/* ---------- modals, toasts, drawer ---------- */
+.overlay { background: rgba(13,13,15,.35) !important; backdrop-filter: blur(6px) !important; }
+.modal { background: #fff !important; border: 1px solid var(--border) !important; border-radius: 14px !important; box-shadow: 0 30px 80px -20px rgba(13,13,15,.45) !important; }
+.modal-head h2 { font: 900 22px/1 var(--display); letter-spacing: -.04em; text-transform: uppercase; }
+.toast, .drawer { background: #fff !important; border: 1px solid var(--border) !important; box-shadow: 0 18px 40px -18px rgba(13,13,15,.35) !important; color: var(--text) !important; }
+.drawer .log { background: var(--surface-2) !important; color: var(--muted) !important; }
+
+/* ---------- sign-in + update screens ---------- */
+.auth-gate { max-width: 620px; margin: 9vh auto; padding: 10px 24px 40px; text-align: center; }
+.auth-gate .display, .update-card .display { font-size: clamp(56px, 8vw, 96px); }
+.auth-gate p.muted { max-width: 460px; margin: 18px auto 0; font-size: 15px; }
+.auth-mark { width: 64px; height: 64px; margin: 0 auto 18px; display: grid; place-items: center; border-radius: 16px; background: #0d0d0f; color: #fff; }
+.auth-mark svg { width: 34px; height: 34px; fill: #fff; color: #fff; }
+.update-screen { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--bg); animation: ww-in .25s ease both; }
+.update-card { width: min(520px, calc(100% - 48px)); text-align: center; }
+.update-card p.muted { margin: 16px 0 22px; font-size: 15px; }
+.progress.big { height: 10px; }
+.progress.big i { transition: width .4s ease; }
+.finishing { background: rgba(243,243,241,.96) !important; color: var(--text); }
+@keyframes ww-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* subtle entrance for pages (off when the user asked for reduced motion) */
+.page { animation: ww-up .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ww-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .page, .update-screen { animation: none !important; } }
+
+/* home: one wide hero card */
+.hero { grid-template-columns: 1fr !important; }
+.ring .fg { stroke: var(--accent) !important; filter: none !important; }
+.ring .val b { font-family: var(--display); font-weight: 900; letter-spacing: -.05em; }
+.score-card h2 { font: 900 30px/.95 var(--display); letter-spacing: -.045em; text-transform: uppercase; }
+.score-card p.muted { max-width: 620px; font-size: 14.5px; }
+.badge.tier, .badge.lock { display: none !important; }

@@ -69,7 +69,7 @@ function initUpdater(winGetter, store, opts = {}) {
     updater.logger = null;
     updater.on('checking-for-update', () => setState({ status: 'checking', error: null }));
     updater.on('update-not-available', () => setState({ status: 'latest' }));
-    updater.on('update-available', (info) => setState({ status: 'downloading', version: info.version, critical: /\[critical\]/i.test(notesText(info)), progress: 0 }));
+    updater.on('update-available', (info) => setState({ status: 'downloading', version: info.version, critical: FORCED || /\[critical\]/i.test(notesText(info)), progress: 0 }));
     updater.on('download-progress', (p) => setState({ progress: Math.round(p.percent || 0) }));
     updater.on('update-downloaded', (info) => { setState({ status: 'ready', version: info.version, progress: 100 }); scheduleInstall(store); });
     updater.on('error', (e) => setState({ status: 'error', error: String(e && e.message || e).slice(0, 200) }));
@@ -98,16 +98,22 @@ function notInUse() {
   return { ok: (awaySince && Date.now() - awaySince >= AWAY_MS) || idle >= IDLE_SEC, hidden: away && !!w && !w.isDestroyed() && (w.isMinimized() || !w.isVisible()) };
 }
 
+// Forced updates (owner, 29 Nov 2026): every user runs the newest version. As soon as an update has downloaded and
+// no change or watched game session is running, the window shows "Updating Woof Tweaks" and the app restarts into it.
+const FORCED = true;
 function scheduleInstall(store) {
   clearInterval(installTimer);
-  installTimer = setInterval(() => {
+  const tryNow = () => {
     if (state.status !== 'ready') return;
     if (hooks.isBusy() || hooks.gameActive()) return; // never mid-change, never during a watched game session
-    const use = notInUse();
+    const use = FORCED ? { ok: true, hidden: notInUse().hidden } : notInUse();
     if (!use.ok) return;
     clearInterval(installTimer);
-    restartInto(store, use.hidden);
-  }, 30_000);
+    setState({ status: 'installing' });
+    setTimeout(() => restartInto(store, use.hidden), 900); // let the window show "Restarting…" first
+  };
+  installTimer = setInterval(tryNow, FORCED ? 3000 : 30_000);
+  tryNow();
 }
 
 function restartInto(store, hidden) {
@@ -150,7 +156,7 @@ async function macCheck(store) {
   const info = parseLatestYml(yml);
   if (!info) throw new Error('Update information unavailable');
   if (cmpVersion(info.version, app.getVersion()) <= 0) { setState({ status: 'latest' }); return; }
-  let critical = /\[critical\]/i.test(info.notes);
+  let critical = FORCED || /\[critical\]/i.test(info.notes);
   if (!macSupported()) {
     // Can't replace itself: tell the user (and insist when the release notes say [critical]).
     try { critical = /\[critical\]/i.test((await fetchUpdate('https://api.github.com/repos/woof-au/woof-tweaks/releases/latest', 15_000, r => r.json())).body || ''); } catch { /* keep */ }

@@ -2,7 +2,7 @@
 // Tweak descriptions come from the tweak definitions (English) — the UI chrome is translated here.
 const en = {
   'nav.main': 'Optimise', 'nav.tools': 'Tools', 'nav.you': 'You',
-  'nav.dashboard': 'Dashboard', 'nav.games': 'Games', 'nav.tweaks': 'All Tweaks', 'nav.presets': 'Presets', 'nav.benchmark': 'Benchmark',
+  'nav.dashboard': 'Home', 'nav.games': 'Games', 'nav.tweaks': 'All tweaks', 'nav.presets': 'Presets', 'nav.benchmark': 'Benchmark',
   'nav.cleanup': 'Cleanup', 'nav.guides': 'Guides', 'nav.status': 'Status & History', 'nav.backups': 'Backups', 'nav.settings': 'Settings', 'nav.upgrade': 'Upgrade',
   'search.placeholder': 'Search tweaks — try "fix mouse lag" or "lower ping"',
   'footer.applied': '{n} tweaks applied', 'footer.ready': 'Ready', 'footer.working': 'Working…',

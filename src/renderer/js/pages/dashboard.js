@@ -52,29 +52,20 @@ export function render() {
   const refresh = hw.refreshHz ? `${hw.refreshHz} Hz${hw.maxRefreshHz && hw.maxRefreshHz > hw.refreshHz ? ` <span class="badge moderate" data-tip="Your display supports ${hw.maxRefreshHz} Hz">max ${hw.maxRefreshHz}</span>` : ''}` : '—';
   const m = S.lastMonitor || {};
   return `<div class="page">
-    <div class="page-head"><div><h1>${greeting()}${S.session.name ? `, ${esc(S.session.name.split(' ')[0])}` : ''}</h1><p>Your ${esc(S.info.osName)} setup, at a glance. Review changes before applying them.</p></div>
+    <div class="page-head"><div><p class="kicker">${greeting()}${S.session.name ? `, ${esc(S.session.name.split(' ')[0])}` : ''}</p><h1 class="display">Your <em>setup</em></h1></div>
       <div class="actions"><button class="btn" id="fixlag">${icon('stethoscope', 'sm')}Fix my lag</button></div></div>
-    ${planNeedsUpdate() ? `<div class="note warn" style="margin:0 0 14px">${icon('bolt', 'sm')}<div style="flex:1"><b>Update your power plan for this ${S.hw && S.hw.isLaptop ? 'laptop' : 'CPU'}.</b> Your current gaming power plan can push games onto slower cores or make the CPU throttle, which shows up as FPS drops (and higher in-game ping) in busy fights. The new Woof Gaming plan adapts to your PC.</div><button class="btn sm primary" id="plan-fix">Update plan</button></div>` : ''}
+    ${planNeedsUpdate() ? `<div class="note warn" style="margin:0 0 14px">${icon('bolt', 'sm')}<div style="flex:1"><b>Update your power plan for this ${S.hw && S.hw.isLaptop ? 'laptop' : 'CPU'}.</b> The new Woof Gaming plan adapts to your PC and avoids FPS drops in busy fights.</div><button class="btn sm primary" id="plan-fix">Update plan</button></div>` : ''}
     <div class="hero">
       <div class="card score-card">
-        ${ring(S.scan ? sc.pct : 0, 'Optimisation score', 'score')}
-        <div class="col" style="gap:8px;position:relative;z-index:1">
-          <h2>Your setup</h2>
-          <p class="muted small">${S.scan ? `${sc.done} of ${sc.total} recommended settings for your plan are optimised.` : 'Checking your current settings…'}</p>
-          <div class="row wrap" style="gap:8px;margin-top:4px">
-            <button class="btn primary" id="full-opt">${icon('bolt', 'sm')}Optimise setup</button>
-            <button class="btn" data-go="tweaks">${icon('sliders', 'sm')}Pick tweaks</button>
+        ${ring(S.scan ? sc.pct : 0, 'Optimised', 'score')}
+        <div class="col" style="gap:10px;position:relative;z-index:1">
+          <h2>${!S.scan ? 'Checking your PC…' : sc.pct >= 100 ? 'Fully optimised' : 'Ready to optimise'}</h2>
+          <p class="muted">${S.scan ? `${sc.done} of ${sc.total} recommended settings are done. One click applies the safe, recommended set — every change is backed up and can be undone.` : 'Reading your current settings. This takes a moment the first time.'}</p>
+          <div class="row wrap" style="gap:8px;margin-top:2px">
+            <button class="btn primary lg" id="full-opt" ${S.scan ? '' : 'disabled'}>${icon('bolt', 'sm')}Optimise my PC</button>
+            <button class="btn ghost lg" data-go="tweaks">Choose myself</button>
+            ${S.tweaks.some((t) => t.applied) ? `<button class="btn ghost lg" id="qa-revert">${icon('undo', 'sm')}Undo all changes</button>` : ''}
           </div>
-          <p class="dim tiny">Full optimise = the Balanced preset for the ${esc(PLAN_NAME[plan()])} plan. Never includes advanced or security trade-off tweaks.</p>
-        </div>
-      </div>
-      <div class="card pad col">
-        <div class="row"><h2>Quick actions</h2></div>
-        <div class="quick">
-          <button class="btn" id="qa-revert">${icon('undo')}Revert all<span class="spacer"></span><span class="dim tiny">${S.tweaks.filter((t) => t.applied).length}</span></button>
-          <button class="btn" id="qa-rp">${icon('backup')}${S.info.platform === 'win32' ? 'Create restore point' : 'View backups'}</button>
-          <button class="btn" data-go="benchmark">${icon('bench')}Run benchmark</button>
-          <button class="btn" data-go="cleanup">${icon('broom')}Clean up</button>
         </div>
       </div>
     </div>
@@ -104,7 +95,7 @@ export function render() {
       </div>
       <div class="card pad col">
         <div class="row"><h2>Recommended for you</h2><span class="spacer"></span><button class="btn ghost sm" data-go="tweaks">See all</button></div>
-        ${!S.scan ? '<div class="skel" style="height:220px"></div>' : recs.length ? recs.map((t) => `<div class="rec-item"><span class="icon-wrap">${icon(t.recommended ? 'star' : 'bolt')}</span><div style="flex:1;min-width:0"><div class="strong ellipsis">${esc(t.name)}</div><div class="dim tiny ellipsis">${esc(t.desc)}</div></div>${t.locked ? `<button class="btn sm" data-action="upgrade" data-plan="${t.tier}">${icon('lock', 'sm')}${PLAN_NAME[t.tier]}</button>` : `<button class="btn sm primary" data-apply="${esc(t.id)}">Apply</button>`}</div>`).join('') : `<div class="note ok">${icon('check')}<div>Nice — everything we'd recommend for this PC is already done.</div></div>`}
+        ${!S.scan ? '<div class="skel" style="height:220px"></div>' : recs.length ? recs.map((t) => `<div class="rec-item"><span class="icon-wrap">${icon(t.recommended ? 'star' : 'bolt')}</span><div style="flex:1;min-width:0"><div class="strong ellipsis">${esc(t.name)}</div><div class="dim tiny ellipsis">${esc(t.desc)}</div></div><button class="btn sm primary" data-apply="${esc(t.id)}">Apply</button></div>`).join('') : `<div class="note ok">${icon('check')}<div>Nice — everything we'd recommend for this PC is already done.</div></div>`}
       </div>
     </div>
 
@@ -120,16 +111,10 @@ export function mount(root) {
     const ps = await api.presets();
     const balanced = Array.isArray(ps) && ps.find((p) => p.id === 'balanced');
     if (!balanced) return toast('error', 'Couldn\'t load the optimise set');
-    return applyFlow(balanced.ids, { title: 'Full optimise', force: true });
+    return applyFlow(balanced.ids, { title: 'Optimise my PC', force: true });
   };
-  root.querySelector('#qa-revert').onclick = () => { const n = S.tweaks.filter((t) => t.applied).length; if (!n) return toast('info', 'Nothing to revert', 'Woof Tweaks hasn\'t changed anything yet.'); return revertFlow('all', { title: 'Reverting everything', confirm: true }); };
-  root.querySelector('#qa-rp').onclick = async () => {
-    if (S.info.platform !== 'win32') return go('backups');
-    toast('info', 'Creating a restore point…', 'Windows will ask for admin permission.');
-    const r = await api.createRestorePoint();
-    if (r && r.ok) toast('success', r.created === false ? 'Restore point skipped' : 'Restore point created', r.message || 'You can roll back from Windows System Restore.');
-    else toast('error', 'Couldn\'t create a restore point', r && r.error);
-  };
+  const undoAll = root.querySelector('#qa-revert');
+  if (undoAll) undoAll.onclick = () => revertFlow('all', { title: 'Undoing every change', confirm: true });
   root.querySelector('#rehw').onclick = async () => { const h = await api.hardware(true); if (h && !h.error) S.hw = h; await refreshScan(); renderApp(); toast('success', 'Re-scanned your PC'); };
   root.querySelector('#fixlag').onclick = fixMyLag;
   const planFix = root.querySelector('#plan-fix');

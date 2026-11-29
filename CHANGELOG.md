@@ -1,3 +1,11 @@
+# 1.3.0 — the new Woof look, faster everything
+
+- A clean new white look that matches woof-services.stream, with a simpler menu: Home, Games, All tweaks, Benchmark, Cleanup, Backups and Settings.
+- Opens much faster: the window appears straight away and your PC details fill in as they're ready.
+- Sign-in fixed: this device stays signed in, and a slow or blocked connection no longer sends you back to the sign-in screen.
+- One big "Optimise my PC" button on Home. No more plans, badges or upgrade screens — everything is free.
+- Updates install straight away with a clear "Updating now" screen, and downloads are smaller and quicker.
+
 # 1.2.6 — more games, snappier Windows
 
 - 9 new game profiles: Baldur's Gate 3, Path of Exile 2, Sea of Thieves, Hunt: Showdown 1896, Warframe, Halo Infinite, Forza Horizon 5, Phasmophobia and Monster Hunter Wilds — each with the right tweaks and recommended in-game settings.

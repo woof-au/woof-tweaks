@@ -15,6 +15,9 @@ extraResources:
       - "**/*"
       - "!dev/mock-data.js"
 icon: assets/icon.png
+# Only the English language pack: ~45 MB less to download, install and update (the app is English-only).
+electronLanguages:
+  - en-US
 
 mac:
   category: public.app-category.utilities

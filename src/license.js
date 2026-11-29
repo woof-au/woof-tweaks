@@ -13,8 +13,15 @@ const lease = require('./session-lease').createVerifier();
 let refreshTimer = null, expiryTimer = null, lastState = '';
 let updateRequired = false, minimumVersion = null;
 let servicesOffline = false, servicesError = null;
-const entitled = () => authenticated() && cachedPlan() !== 'free';
-const authenticated = () => !!getToken() && !!lease.claims();
+// Everything is free: being signed in is all that matters.
+// Trusted device: once an account has been verified on this device, the app opens signed in straight away and
+// checks the account in the background. Only a clear "no" from the server (token revoked, account gone) signs it
+// out — a slow or blocked connection never does. A device that hasn't verified for 30 days must reconnect.
+const TRUST_MS = 30 * 24 * 3600_000;
+const trusted = () => { const at = store && (store.get('verifiedAt', 0) || store.get('lastOnlineAt', 0)); return !!at && Date.now() - at < TRUST_MS; };
+const entitled = () => authenticated();
+// A required update always comes first: an outdated version is never treated as signed in.
+const authenticated = () => !!getToken() && !updateRequired && (!!lease.claims() || trusted());
 function publishState() { const s = session(), key = JSON.stringify([s.signedIn, s.name, s.plan, s.updateRequired, s.minimumVersion, s.offline, s.error]); if (key !== lastState) { lastState = key; emit('auth:state', { status: 'refreshed', ...s }); } }
 
 let store = null;
@@ -59,8 +66,9 @@ function getToken() {
 
 // ---------- plan ----------
 function cachedPlan() {
-  const c = authenticated() && lease.claims();
-  return c && isPlan(c.plan) ? c.plan : 'free';
+  if (!authenticated()) return 'free';
+  const c = lease.claims();
+  return c && isPlan(c.plan) && c.plan !== 'free' ? c.plan : 'lifetime'; // every account gets everything
 }
 
 let checking = null;
@@ -88,10 +96,13 @@ async function refresh() {
       if (isPlan(b.plan)) { store.set('plan', b.plan); store.set('planCheckedAt', Date.now()); }
       if (b.name) { const s = store.get('session'); if (s) store.set('session', { ...s, name: b.name }); }
       store.set('lastOnlineAt', Date.now());
+      store.set('verifiedAt', Date.now());
       return session();
     } catch (e) {
-      servicesOffline = true; servicesError = 'Services offline or unreachable. Your account and settings are kept. Reconnect to continue; verified access lasts up to 15 minutes.';
-      return { ...session(), offline: true, error: e.message };
+      // Can't reach the account service right now. A trusted device just keeps working; the check retries every minute.
+      servicesOffline = !trusted();
+      servicesError = servicesOffline ? 'Can’t reach woof-services.stream to check your account. Check your internet connection — it retries automatically.' : null;
+      return { ...session(), offline: servicesOffline, error: servicesError };
     }
   })();
   try { return await checking; } finally { checking = null; publishState(); }
@@ -106,6 +117,7 @@ function clearSession() {
   servicesOffline = false; servicesError = null;
   lease.clear(); updateRequired = false; minimumVersion = null;
   store.delete('session');
+  store.delete('verifiedAt');
   store.set('plan', 'free');
   store.delete('planCheckedAt');
 }
@@ -132,6 +144,7 @@ async function startLogin(openUrl) {
       if (p.status === 'approved' && p.token) {
         poll = null;
         saveToken(p.token, p.name || null);
+        store.set('verifiedAt', Date.now()); // the website just approved this device
         if (isPlan(p.plan)) { store.set('plan', p.plan); store.set('planCheckedAt', Date.now()); }
         await refresh();
         if (generation === loginGeneration && !authenticated() && !updateRequired) await refresh();
