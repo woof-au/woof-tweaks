@@ -1,3 +1,11 @@
+# 1.3.1 — Android gets the new look
+
+- Android: the same clean white look as woof-services.stream and the desktop app, with a new blue app icon.
+- Android: your phone stays signed in, even when the connection to Woof is slow or down. Signing out or a required update still ends access.
+- Android: no more plan badges or prices — everything is free with your Woof account.
+- Android: asks for notification permission only after you sign in.
+- Desktop: no changes from 1.3.0.
+
 # 1.3.0 — the new Woof look, faster everything
 
 - A clean new white look that matches woof-services.stream, with a simpler menu: Home, Games, All tweaks, Benchmark, Cleanup, Backups and Settings.
