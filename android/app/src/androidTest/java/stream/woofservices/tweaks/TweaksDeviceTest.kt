@@ -92,7 +92,7 @@ class TweaksDeviceTest {
         val restricted = TweakEngine(ctx, planAllows = { false }, entitled = { false }) { true }
         val tweak = Tweaks.byId("screen-awake")!!
         val before = tweak.changes.map { read(it) }
-        assertTrue(restricted.apply(tweak)!!.contains("higher lifetime plan"))
+        assertTrue(restricted.apply(tweak)!!.contains("isn't available"))
         assertEquals(0, restricted.startSession(true))
         assertEquals(before, tweak.changes.map { read(it) })
     }

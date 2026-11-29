@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,15 +82,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Brand = Color(0xFF8B7BFF)
-private val Bg = Color(0xFF07080D)
-private val Surface1 = Color(0xFF12131C)
-private val Surface2 = Color(0xFF1A1B27)
-private val Muted = Color(0xFFA7A9BE)
-private val Good = Color(0xFF3DDC97)
-private val Warn = Color(0xFFFFB547)
-private val Bad = Color(0xFFFF6B81)
-
 private const val ADB_GRANT = "adb shell pm grant stream.woofservices.tweaks android.permission.WRITE_SECURE_SETTINGS"
 
 class MainActivity : ComponentActivity() {
@@ -99,6 +93,7 @@ class MainActivity : ComponentActivity() {
         val last = prefs.getString("last-version", null)
         val justUpdated = last != null && cmpVersion(BuildConfig.VERSION_NAME, last) > 0
         prefs.edit().putString("last-version", BuildConfig.VERSION_NAME).apply()
+        Account.load(this) // trusted phones open straight into the app, no sign-in flash
         val underTest = runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry") }.isSuccess
         if (!underTest) UpdateJobService.schedule(this) // background updates from now on, even when the app is closed
         if (!underTest) Thread {
@@ -151,15 +146,19 @@ private fun App(resumed: Int, justUpdated: Boolean) {
     val key = resumed + refresh
     val bump: () -> Unit = { refresh++ }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Brand, background = Bg, surface = Surface1, onPrimary = Color.White)) {
+    MaterialTheme(colorScheme = lightColorScheme(
+        primary = Brand, onPrimary = Color.White, background = Bg, onBackground = Ink, surface = Surface1, onSurface = Ink,
+        surfaceVariant = Surface2, onSurfaceVariant = Muted, outline = Line, secondaryContainer = BrandSoft, error = Bad,
+    )) {
         Scaffold(
             containerColor = Bg,
             snackbarHost = { SnackbarHost(snack) },
             bottomBar = {
-                NavigationBar(containerColor = Surface1) {
+                NavigationBar(containerColor = Surface1, tonalElevation = 0.dp) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
-                            selected = tab == t, onClick = { tab = t }, label = { Text(t.label) },
+                            selected = tab == t, onClick = { tab = t }, label = { Text(t.label, fontWeight = if (tab == t) FontWeight.Bold else FontWeight.Medium) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Brand, selectedTextColor = Ink, indicatorColor = BrandSoft, unselectedIconColor = Muted, unselectedTextColor = Muted),
                             icon = {
                                 Icon(when (t) { Tab.HOME -> Icons.Default.Home; Tab.TWEAKS -> Icons.Default.Build; Tab.GAMES -> Icons.Default.PlayArrow; Tab.PING -> Icons.Default.Refresh; Tab.GUIDE -> Icons.Default.Info }, null)
                             },
@@ -169,7 +168,7 @@ private fun App(resumed: Int, justUpdated: Boolean) {
             },
         ) { pad ->
             Box(Modifier.padding(pad).fillMaxSize().background(Bg)) {
-                if ((!authenticated || currentPlan == "free") && tab != Tab.GUIDE) AccountGate(engine) { authenticated = Account.authenticated(); refresh++ }
+                if (!authenticated && tab != Tab.GUIDE) AccountGate(engine) { authenticated = Account.authenticated(); refresh++ }
                 else when (tab) {
                     Tab.HOME -> HomeScreen(engine, key, say, bump) { tab = it }
                     Tab.TWEAKS -> TweaksScreen(engine, key, say, bump)
@@ -186,9 +185,9 @@ private fun App(resumed: Int, justUpdated: Boolean) {
 
 @Composable
 private fun Section(title: String, sub: String? = null, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Surface1), shape = RoundedCornerShape(18.dp)) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Surface1), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Line)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink)
             if (sub != null) Text(sub, color = Muted, fontSize = 13.sp)
             content()
         }
@@ -204,7 +203,7 @@ private fun Pill(text: String, color: Color) {
 @Composable
 private fun Header(title: String, sub: String) {
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
-        Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.5).sp)
         Text(sub, color = Muted, fontSize = 14.sp)
     }
 }
@@ -221,7 +220,7 @@ private fun installAccessIntent(ctx: Context) = Intent(Settings.ACTION_MANAGE_UN
 private fun AccessRow(title: String, sub: String, ok: Boolean, action: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold)
             Text(sub, color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.width(10.dp))
@@ -263,7 +262,7 @@ private fun HomeScreen(engine: TweakEngine, key: Int, say: (String) -> Unit, bum
             }
         }
         item {
-            Section("Optimise", "${engine.appliedCount()} of ${Tweaks.all.size} tweaks applied. Applies every safe tweak you have access to; each one can be reverted.") {
+            Section("Optimise", "${engine.appliedCount()} of ${Tweaks.all.size} tweaks applied. One tap applies every safe tweak; each one can be undone.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = {
                         var n = 0
@@ -307,25 +306,26 @@ private fun TweaksScreen(engine: TweakEngine, key: Int, say: (String) -> Unit, b
             items(list, key = { it.id }) { t ->
                 val allowed = engine.allowed(t)
                 val applied = engine.isApplied(t)
-                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Surface1), shape = RoundedCornerShape(16.dp)) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Surface1), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Line)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(t.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(t.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                    Pill(if (Account.requiredPlan(t.id) == "lifetime") "Max" else Account.requiredPlan(t.id).replaceFirstChar { it.uppercase() }, Brand)
                                     Pill(t.risk.label, when (t.risk) { Risk.SAFE -> Good; Risk.MODERATE -> Warn; Risk.ADVANCED -> Bad })
                                     if (t.needs == Needs.ADVANCED) Pill("Advanced access", Brand)
                                     if (!applied && engine.isAtTarget(t)) Pill("Already set", Muted)
                                 }
                             }
-                            Switch(checked = applied, enabled = (allowed && Account.canUse(t.id)) || applied, onCheckedChange = { on ->
+                            Switch(checked = applied, enabled = (allowed && Account.canUse(t.id)) || applied,
+                                colors = SwitchDefaults.colors(checkedTrackColor = Brand, uncheckedTrackColor = Surface2, uncheckedBorderColor = Line, uncheckedThumbColor = Muted),
+                                onCheckedChange = { on ->
                                 val err = if (on) engine.apply(t) else engine.revert(t)
                                 say(err ?: if (on) "${t.title}: on" else "${t.title}: reverted")
                                 bump()
                             })
                         }
-                        Text(t.what, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                        Text(t.what, color = Ink.copy(alpha = 0.8f), fontSize = 13.sp)
                         Text("Why: ${t.why}", color = Muted, fontSize = 12.sp)
                         if (!allowed && !applied) {
                             TextButton(onClick = { if (t.needs == Needs.SETTINGS) open(ctx, settingsAccessIntent(ctx)) else say("See Guide → Unlock advanced tweaks") }, contentPadding = PaddingValues(0.dp)) {
@@ -382,12 +382,12 @@ private fun GamesScreen(engine: TweakEngine, say: (String) -> Unit, bump: () -> 
         item { Header("Games", "Start a game with Game Mode on. Turn it off on the Home tab when you're done.") }
         if (loaded && games.isEmpty()) item { Section("No games found", "Games show up here once they're installed.") {} }
         items(games, key = { it.pkg }) { g ->
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Surface1), shape = RoundedCornerShape(16.dp)) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Surface1), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Line)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (g.icon != null) Image(g.icon, null, Modifier.size(44.dp)) else Box(Modifier.size(44.dp).background(Surface2, RoundedCornerShape(10.dp)))
                         Spacer(Modifier.width(12.dp))
-                        Text(g.label, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(g.label, color = Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Button(onClick = {
                             if (!engine.sessionActive() && engine.canWriteSettings()) engine.startSession(dnd = true)
                             bump()
@@ -428,7 +428,7 @@ private fun PingScreen() {
         }
         items(results.sortedBy { it.ms ?: Int.MAX_VALUE }, key = { it.name }) { r ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(r.name, color = Color.White, modifier = Modifier.weight(1f))
+                Text(r.name, color = Ink, modifier = Modifier.weight(1f))
                 if (r.ms == null) Pill("no reply", Muted)
                 else {
                     Text("±${r.jitter} ms  ", color = Muted, fontSize = 12.sp)
@@ -450,7 +450,7 @@ private fun GuideScreen(engine: TweakEngine, key: Int) {
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Header("Guide", "Version ${BuildConfig.VERSION_NAME} · updates install automatically") }
         item {
-            Section("Your Woof account", if (Account.authenticated()) "Signed in as ${Account.name ?: "your Woof account"}. Up to 15 minutes offline after verification." else "Sign in on the Home tab to use Woof Tweaks.") {
+            Section("Your Woof account", if (Account.authenticated()) "Signed in as ${Account.name ?: "your Woof account"}. This phone stays signed in. Everything is free." else "Sign in on the Home tab to use Woof Tweaks. It's free.") {
                 if (Account.authenticated()) OutlinedButton(onClick = { scope.launch { engine.endSession(); withContext(Dispatchers.IO) { Account.signOut(ctx) } } }) { Text("Sign out") }
             }
         }
@@ -460,7 +460,7 @@ private fun GuideScreen(engine: TweakEngine, key: Int) {
                     Text("1. On your phone: Settings → About phone → tap Build number 7 times. Then Settings → System → Developer options → turn on USB debugging.", color = Muted, fontSize = 13.sp)
                     Text("2. On your computer, install Android's free Platform Tools (search \"Android SDK Platform-Tools\") and plug your phone in. Allow the prompt on the phone.", color = Muted, fontSize = 13.sp)
                     Text("3. Run this command, then come back here:", color = Muted, fontSize = 13.sp)
-                    Text(ADB_GRANT, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp))
+                    Text(ADB_GRANT, color = Ink, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp))
                     OutlinedButton(onClick = { clip.setText(AnnotatedString(ADB_GRANT)) }) { Text("Copy command") }
                     Text("Using Shizuku? Run the same command (without \"adb shell\") in its terminal.", color = Muted, fontSize = 12.sp)
                 }

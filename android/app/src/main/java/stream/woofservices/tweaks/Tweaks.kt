@@ -173,7 +173,7 @@ class TweakEngine(
     /** Apply all-or-nothing. Returns null on success, or a message for the user. */
     fun apply(t: Tweak): String? {
         if (!authenticated()) return "Sign in to use Woof Tweaks."
-        if (!planAllows(t.id)) return "This tweak requires a higher lifetime plan. See plans on woof-services.stream/tweaks#plans."
+        if (!planAllows(t.id)) return "This tweak isn't available on this phone."
         if (!allowed(t)) return "Allow access first."
         if (isApplied(t)) return null
         val originals = t.changes.map { read(it) }

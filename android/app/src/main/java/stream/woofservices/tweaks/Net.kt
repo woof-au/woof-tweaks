@@ -66,6 +66,8 @@ object Net {
         }
     }
 
+    class HttpError(val code: Int) : Exception("HTTP $code")
+
     fun post(path: String, body: JSONObject): JSONObject {
         require(path.startsWith("/api/app/"))
         val c = URL(SITE + path).openConnection() as HttpURLConnection
@@ -75,7 +77,7 @@ object Net {
         c.setRequestProperty("User-Agent", "WoofTweaksAndroid/${BuildConfig.VERSION_NAME}")
         try {
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            check(c.responseCode in 200..299) { "Account service unavailable" }
+            if (c.responseCode !in 200..299) throw HttpError(c.responseCode)
             val text = c.inputStream.bufferedReader().use { it.readText() }
             check(text.length <= 100000)
             return JSONObject(text)

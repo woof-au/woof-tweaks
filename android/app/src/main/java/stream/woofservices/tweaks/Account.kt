@@ -13,24 +13,46 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** A fresh online check is required for each process. Offline proof is signed and never persisted. */
+/**
+ * Signed-in check. A signed 15-minute lease proves the account online; after that the phone is a trusted device for
+ * 30 days, so a slow or blocked connection never sends you back to the sign-in screen. Signing out, the server saying
+ * the sign-in is gone, or a required update always ends access.
+ */
 object Account {
     private const val ALIAS = "woof-account-v1"
+    private const val TRUST_MS = 30L * 24 * 60 * 60 * 1000
     private val verifier = Ed25519Verify(Base64.decode("I73M/RXqL3Qd9B9/sCScFrDsouUAfLX5wQYsrHC5nEQ=", Base64.DEFAULT))
     @Volatile private var deadline = 0L
     @Volatile private var expiresAt = 0L
+    @Volatile private var verifiedAt = 0L
+    @Volatile private var hasToken = false
+    @Volatile var updateRequired = false
+        private set
     @Volatile var name: String? = null
         private set
     @Volatile var error: String? = null
         private set
 
-    @Volatile private var signedPlan = "free"
-    fun plan(): String = if (authenticated()) signedPlan else "free"
-    fun entitled(): Boolean = authenticated() && plan() in listOf("good", "plus", "pro", "ultra", "lifetime")
-    fun requiredPlan(id: String): String = PlanAccess.requiredPlan(id)
-    fun canUse(id: String): Boolean = entitled() && PlanAccess.canUse(plan(), id)
-    fun authenticated(): Boolean = deadline > SystemClock.elapsedRealtime() && expiresAt > System.currentTimeMillis()
-    private fun clearLease() { deadline = 0L; expiresAt = 0L; signedPlan = "free" }
+    /** Everything is free with a Woof account (the server signs "lifetime" for every signed-in account). */
+    fun plan(): String = if (authenticated()) "lifetime" else "free"
+    fun entitled(): Boolean = authenticated()
+    fun canUse(id: String): Boolean = authenticated() && PlanAccess.requiredPlan(id) != "unavailable"
+    private fun leaseValid() = deadline > SystemClock.elapsedRealtime() && expiresAt > System.currentTimeMillis()
+    private fun trusted() = hasToken && verifiedAt > 0 && System.currentTimeMillis() - verifiedAt in 0 until TRUST_MS
+    fun authenticated(): Boolean = !updateRequired && (leaseValid() || trusted())
+    private fun clearLease() { deadline = 0L; expiresAt = 0L }
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("woof-account", Context.MODE_PRIVATE)
+
+    /** Call once at start-up (fast, no network): a trusted phone opens straight into the app. */
+    fun load(ctx: Context) {
+        val p = prefs(ctx)
+        hasToken = p.contains("token")
+        verifiedAt = p.getLong("verified-at", 0L)
+    }
+    private fun forget(ctx: Context) {
+        clearLease(); hasToken = false; verifiedAt = 0L
+        prefs(ctx).edit().remove("token").remove("verified-at").apply()
+    }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -51,7 +73,8 @@ object Account {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
         val saved = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(encrypted, Base64.NO_WRAP)
-        ctx.getSharedPreferences("woof-account", Context.MODE_PRIVATE).edit().putString("token", saved).apply()
+        prefs(ctx).edit().putString("token", saved).remove("verified-at").apply()
+        hasToken = true; verifiedAt = 0L
     }
     private fun accept(ctx: Context, value: String): Boolean = runCatching {
         require(value.length <= 4000)
@@ -62,32 +85,39 @@ object Account {
         val issued = c.getLong("iat"); val exp = c.getLong("exp")
         require(c.getString("typ") == "woof-session-v1" && c.getString("app") == "tweaks" && c.getString("device") == Net.deviceId(ctx))
         require(c.getLong("sub") > 0 && exp - issued == 900L && issued <= now + 30 && exp > now)
-        val verifiedPlan = c.getString("plan")
-        require(verifiedPlan in listOf("free", "good", "plus", "pro", "ultra", "lifetime"))
-        signedPlan = verifiedPlan
+        require(c.getString("plan") in listOf("free", "good", "plus", "pro", "ultra", "lifetime"))
         expiresAt = exp * 1000
         deadline = SystemClock.elapsedRealtime() + minOf(900000L, (exp - now) * 1000)
+        verifiedAt = System.currentTimeMillis()
+        prefs(ctx).edit().putLong("verified-at", verifiedAt).apply()
         true
     }.getOrDefault(false)
 
-    /** Called from a worker thread, never blocks the UI. Transient errors preserve only the remaining signed lease. */
+    /** Called from a worker thread, never blocks the UI. Network trouble keeps a trusted phone signed in. */
     @Synchronized fun refresh(ctx: Context) {
         val credential = token(ctx)
-        if (credential == null) { clearLease(); return }
+        if (credential == null) { forget(ctx); return }
         try {
             val response = Net.post("/api/app/license", JSONObject().put("token", credential).put("deviceId", Net.deviceId(ctx)).put("platform", "android").put("appVersion", BuildConfig.VERSION_NAME))
             if (credential != token(ctx)) return
-            if (!response.optBoolean("signedIn")) {
-                clearLease(); ctx.getSharedPreferences("woof-account", Context.MODE_PRIVATE).edit().remove("token").apply()
-                error = "Your sign-in expired. Please sign in again."; return
+            updateRequired = false
+            if (!response.optBoolean("signedIn")) { forget(ctx); error = "Your sign-in expired. Please sign in again."; return }
+            if (!accept(ctx, response.optString("authLease"))) {
+                clearLease(); error = if (trusted()) null else "Could not verify your account. Check the date and time on your phone, then try again."; return
             }
-            if (!accept(ctx, response.optString("authLease"))) { clearLease(); error = "Could not verify your account. Reconnect and try again."; return }
             name = response.optString("name").takeUnless { it.isBlank() || it == "null" }; error = null
-        } catch (_: Exception) { error = "Can't reach Woof right now. A verified session lasts up to 15 minutes offline." }
+        } catch (e: Net.HttpError) {
+            when (e.code) {
+                426 -> { clearLease(); updateRequired = true; error = "A required update is installing. Woof Tweaks opens again when it's done." }
+                401, 403 -> { forget(ctx); error = "Your sign-in expired. Please sign in again." }
+                else -> error = if (trusted()) null else "Woof is busy right now. Please try again in a minute."
+            }
+        } catch (_: Exception) {
+            error = if (trusted()) null else "Can't reach Woof right now. Check your connection and try again."
+        }
     }
     fun signOut(ctx: Context) {
-        val current = token(ctx); clearLease(); name = null
-        ctx.getSharedPreferences("woof-account", Context.MODE_PRIVATE).edit().remove("token").apply()
+        val current = token(ctx); forget(ctx); name = null
         if (current != null) runCatching { Net.post("/api/app/logout", JSONObject().put("token", current)) }
     }
     data class Login(val code: String, val url: String, val pollToken: String, val expiresAt: Long)
@@ -108,7 +138,7 @@ object Account {
         val status = r.optString("status", "pending")
         if (status == "approved") { saveToken(ctx, r.getString("token")); refresh(ctx); if (!active()) {
             val approved = r.getString("token")
-            if (token(ctx) == approved) { clearLease(); ctx.getSharedPreferences("woof-account", Context.MODE_PRIVATE).edit().remove("token").apply() }
+            if (token(ctx) == approved) forget(ctx)
             runCatching { Net.post("/api/app/logout", JSONObject().put("token", approved)) }
             return "cancelled"
         } }

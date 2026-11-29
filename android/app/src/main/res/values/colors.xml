@@ -1,4 +1,6 @@
 <resources>
-    <color name="bg">#FF07080D</color>
-    <color name="brand">#FF8B7BFF</color>
+    <color name="bg">#FFF3F3F1</color>
+    <color name="brand">#FF1238FF</color>
+    <!-- Below Android 8.1 the navigation bar icons are always white, so keep that bar dark there. -->
+    <color name="bar">#FF0D0D0F</color>
 </resources>
