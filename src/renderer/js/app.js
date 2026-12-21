@@ -170,6 +170,7 @@ export function render() {
   if (p.mount) p.mount(main, S);
 }
 
+// ---------- toasts & modals ----------
 // Report button (sidebar + sign-in screen): no sign-in needed; the text goes to the Woof team on Discord.
 let reporting = false;
 export async function reportFlow() {
@@ -186,7 +187,6 @@ export async function reportFlow() {
   } finally { reporting = false; }
 }
 
-// ---------- toasts & modals ----------
 export function toast(type, title, message = '', opts = {}) {
   let box = $('.toasts');
   if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
