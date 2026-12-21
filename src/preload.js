@@ -36,7 +36,7 @@ contextBridge.exposeInMainWorld('woof', {
   // updates
   checkUpdate: call('update:check'), downloadUpdate: call('update:download'), installUpdate: call('update:install'),
   // website extras
-  sendFeedback: call('feedback:send'), syncPush: call('sync:push'), syncPull: call('sync:pull'),
+  sendFeedback: call('feedback:send'), sendReport: call('report:send'), syncPush: call('sync:push'), syncPull: call('sync:pull'),
   // events
   onProgress: on('engine:progress'), onBusy: on('engine:busy'), onAuth: on('auth:state'), onRegistry: on('registry:changed'),
   onMonitor: on('monitor:tick'), onBench: on('bench:progress'), onUpdate: on('update:state'), onFinishing: on('app:finishing'),

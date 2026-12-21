@@ -1,3 +1,8 @@
+# 1.3.2 — sign-in fix and a Report button
+
+- Fixed: on PCs whose clock is a little off, signing in could say "Could not verify this account" and send you back to the sign-in screen. Sign-in now works no matter what your clock says.
+- New: "Report a problem" in the sidebar and on the sign-in screen. Type what went wrong and press Submit: it goes straight to the Woof team. You don't need to be signed in.
+
 # 1.3.1 — Android gets the new look
 
 - Android: the same clean white look as woof-services.stream and the desktop app, with a new blue app icon.

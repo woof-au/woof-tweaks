@@ -179,6 +179,13 @@ async function authedPost(pathname, body) {
   return r.body;
 }
 
+/** Report button: works signed out too. A signed-in app adds its token so the Woof team sees who sent it. */
+async function reportPost(body) {
+  const token = getToken();
+  const r = await post('/api/app/report', { ...body, deviceId: deviceId(), ...(token ? { token } : {}) });
+  return r.body;
+}
+
 const stop = () => { cancelLogin(); installationReporter?.stop(); clearInterval(refreshTimer); clearInterval(expiryTimer); lease.clear(); };
 
-module.exports = { entitled, authenticated, init, refresh, session, cachedPlan, startLogin, cancelLogin, logout, authedPost, stop, SITE };
+module.exports = { entitled, authenticated, init, refresh, session, cachedPlan, startLogin, cancelLogin, logout, authedPost, reportPost, stop, SITE };

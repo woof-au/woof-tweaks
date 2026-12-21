@@ -110,7 +110,7 @@ function renderShell() {
       </div>
     </header>
     <nav class="sidebar" aria-label="Main">${NAV.map(([label, items]) => `<div class="nav-label">${t(label)}</div>${items.map(([id, ic]) => `<button class="nav ${S.page === id ? 'active' : ''}" data-go="${id}" aria-current="${S.page === id ? 'page' : 'false'}" data-tip-pos="bottom">${icon(ic)}<span>${t(`nav.${id}`)}</span>${navCount(id)}</button>`).join('')}`).join('')}
-      <div class="community-nav"><button class="nav" data-action="community">${icon('external')}<span>Discord community</span></button><button class="nav" data-action="support">${icon('book')}<span>Get support</span></button></div>
+      <div class="community-nav"><button class="nav" data-action="community">${icon('external')}<span>Discord community</span></button><button class="nav" data-action="support">${icon('book')}<span>Get support</span></button><button class="nav" data-action="report">${icon('chat')}<span>Report a problem</span></button></div>
     </nav>
     <section class="main-workspace" style="display:flex;flex-direction:column;min-width:0;min-height:0"><aside id="woof-service-notice" class="service-notice" role="status" hidden></aside><main class="main" id="main" tabindex="-1" style="flex:1;min-height:0"></main></section>
     <footer class="footer" id="footer"></footer>`;
@@ -162,12 +162,28 @@ export function render() {
       <h1 class="display">Sign <em>in</em></h1>
       <p class="muted">Sign in once with your free Woof account. Your browser opens woof-services.stream — approve the code there and you're done. This device stays signed in.</p>
       <div class="row" style="justify-content:center;flex-wrap:wrap;gap:10px;margin-top:22px"><button class="btn primary lg" data-action="login">Continue in browser</button><button class="btn ghost lg" data-go="backups">Restore my previous changes</button></div>
-      <p class="dim small" style="margin-top:18px">Problems signing in? <button class="linkish" data-action="support">Get help</button></p>
+      <p class="dim small" style="margin-top:18px">Problems signing in? <button class="linkish" data-action="support">Get help</button> or <button class="linkish" data-action="report">report a problem</button></p>
     </section>`;
     return;
   }
   main.innerHTML = p.render(S);
   if (p.mount) p.mount(main, S);
+}
+
+// Report button (sidebar + sign-in screen): no sign-in needed; the text goes to the Woof team on Discord.
+let reporting = false;
+export async function reportFlow() {
+  if (reporting) return;
+  reporting = true;
+  try {
+    let text = '';
+    const v = await modal({ title: 'Report a problem', icon: 'chat', body: `<p class="muted" style="margin-bottom:10px">Tell us what went wrong or what you'd like changed. It goes straight to the Woof team. You don't need to be signed in.</p><textarea class="input" id="report-text" rows="6" maxlength="1500" style="width:100%" placeholder="What happened?"></textarea><p class="dim small" id="report-count" style="margin-top:6px">0 / 1500</p>`,
+      actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Submit', kind: 'primary', value: 'send', run: (ov) => { text = ov.querySelector('#report-text').value.trim(); if (text.length >= 5) return true; ov.querySelector('#report-count').textContent = 'Tell us a bit more (at least 5 characters).'; return false; } }],
+      onMount: (ov) => { const ta = ov.querySelector('#report-text'); ta.focus(); ta.oninput = () => { ov.querySelector('#report-count').textContent = `${ta.value.length} / 1500`; }; } });
+    if (v !== 'send') return;
+    const r = await api.sendReport(text);
+    if (r && r.ok) toast('success', 'Report sent', 'Thank you! The Woof team will look at it.'); else toast('error', 'Couldn\'t send', r && r.error);
+  } finally { reporting = false; }
 }
 
 // ---------- toasts & modals ----------
@@ -368,6 +384,7 @@ function bindGlobal() {
     switch (a.dataset.action) {
       case 'community': return api.openExternal('https://woof-services.stream/discord');
       case 'support': return api.openExternal('https://woof-services.stream/support?service=tweaks');
+      case 'report': return reportFlow();
       case 'login': return loginFlow();
       case 'reconnect': await api.refreshPlan(); return reloadEverything();
       case 'update-check': await api.checkUpdate(); return reloadEverything();

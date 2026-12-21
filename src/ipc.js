@@ -423,6 +423,13 @@ function registerIPC(ipcMain, _store, winGetter) {
     const body = await license.authedPost('/api/app/feedback', { kind: ['request', 'bug', 'idea'].includes(kind) ? kind : 'request', text: text.trim().slice(0, 2000), appVersion: app.getVersion(), os: osId() });
     return body && body.ok ? { ok: true, priority: !!body.priority } : { ok: false, error: (body && body.error) || 'Could not send' };
   });
+  h('report:send', async (text) => {
+    if (typeof text !== 'string' || text.trim().length < 5) return { ok: false, error: 'Tell us a bit more (at least 5 characters).' };
+    try {
+      const body = await license.reportPost({ app: 'tweaks', text: text.trim().slice(0, 1500), appVersion: app.getVersion(), os: osId() });
+      return body && body.ok ? { ok: true } : { ok: false, error: (body && body.error) || 'Could not send the report. Try again.' };
+    } catch { return { ok: false, error: 'Can\'t reach woof-services.stream. Check your connection and try again.' }; }
+  });
   h('sync:push', async () => {
     if (!can('cloudSync')) return needPlan('cloudSync');
     const body = await license.authedPost('/api/app/profiles', { action: 'put', data: { customPresets: store.get('customPresets') || [], customProfiles: store.get('customProfiles') || [], watcherGames: store.get('watcherGames') || [] } });
